@@ -1,0 +1,1057 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MarketVision | Análisis bursátil</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --ink: #172033;
+  --muted: #778196;
+  --line: #e8ecf2;
+  --blue: #4568e8;
+  --blue-soft: #edf1ff;
+  --green: #159b72;
+  --green-soft: #e8f7f1;
+  --red: #dc5b65;
+  --red-soft: #fff0f0;
+  --orange: #d99335;
+  --shadow: 0 4px 20px rgba(25, 42, 75, .045);
+  --radius: 16px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+}
+
+main {
+  max-width: 1440px;
+  margin: auto;
+  padding: 32px 28px 50px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 43px;
+  height: 43px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: white;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.brand h1 {
+  font-size: 21px;
+  margin: 0;
+  letter-spacing: -.6px;
+}
+
+.brand p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  border-radius: 30px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  background: var(--orange);
+  border-radius: 50%;
+}
+
+.dot.online { background: var(--green); }
+.dot.error { background: var(--red); }
+
+.intro { margin-bottom: 25px; }
+
+.intro h2 {
+  margin: 0 0 7px;
+  font-size: 27px;
+  letter-spacing: -.8px;
+}
+
+.intro p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 23px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.kpi {
+  padding: 21px;
+}
+
+.kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.kpi-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kpi-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 17px;
+}
+
+.kpi-value {
+  margin-top: 15px;
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -.8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-description {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.green { color: var(--green) !important; }
+.red { color: var(--red) !important; }
+
+.section {
+  padding: 22px;
+  margin-bottom: 22px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 19px;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.section-subtitle {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.search {
+  width: 230px;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  padding: 10px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  outline: none;
+  color: var(--ink);
+}
+
+.search:focus {
+  border-color: var(--blue);
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1100px;
+  font-size: 15px;
+}
+
+thead th {
+  font-size: 16px;
+  padding: 16px 14px;
+}
+
+tbody td {
+  font-size: 14px;
+  padding: 18px 14px;
+}
+
+tbody tr:last-child td { border-bottom: none; }
+
+tr.row {
+  cursor: pointer;
+  transition: background .15s;
+}
+
+tr.row:hover { background: #f7f8fd; }
+tr.row.sel { background: var(--blue-soft); }
+
+.symbol {
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.muted { color: var(--muted); }
+.num { text-align: right; }
+
+.tag {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.tag.up {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.tag.down {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.tag.neutral {
+  background: #f0f2f6;
+  color: var(--muted);
+}
+
+.model {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.chart-section { padding: 23px; }
+
+.chart-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.chart-heading h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.chart-heading p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.periods {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  background: var(--surface-soft);
+  border-radius: 9px;
+}
+
+.periods button {
+  border: 0;
+  padding: 7px 11px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.periods button.active {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+
+.chart-container {
+  position: relative;
+  width: 100%;
+  height: 370px;
+}
+
+.chart-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.info-item {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.info-item strong {
+  color: var(--ink);
+  margin-left: 4px;
+}
+
+.notice {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.7;
+  padding: 4px 2px;
+}
+
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 30px !important;
+}
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 600px) {
+  main { padding: 20px 13px 35px; }
+  .topbar { align-items: flex-start; }
+  .brand h1 { font-size: 18px; }
+  .status { font-size: 10px; padding: 8px; }
+  .intro h2 { font-size: 22px; }
+  .grid { gap: 10px; }
+  .kpi { padding: 15px; }
+  .kpi-value { font-size: 22px; }
+  .kpi-label { font-size: 10px; }
+  .section { padding: 15px; }
+  .chart-section { padding: 16px; }
+  .chart-container { height: 280px; }
+  .search { width: 100%; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">F</div>
+      <div>
+        <h1>Finless</h1>
+        <p>Plataforma serverless para analisis de acciones</p>
+      </div>
+    </div>
+
+    <div class="status">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Conectando con AWS...</span>
+    </div>
+  </header>
+
+  <section class="intro">
+    <h2>Resumen del mercado</h2>
+    <p>
+      Análisis de acciones NYSE y NASDAQ, cotizaciones intradía
+      y pronósticos financieros mediante TimesFM 2.5.
+    </p>
+  </section>
+
+  <!-- INDICADORES -->
+  <section class="grid">
+
+    <div class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-label">ACCIONES ANALIZADAS</span>
+        <span class="kpi-icon">▤</span>
+      </div>
+      <div class="kpi-value" id="totalStocks">—</div>
+      <div class="kpi-description">Instrumentos disponibles en la API</div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-label">VARIACIÓN PROMEDIO</span>
+        <span class="kpi-icon">↗</span>
+      </div>
+      <div class="kpi-value" id="avgChange">—</div>
+      <div class="kpi-description">Promedio de variaciones reportadas</div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-label">TENDENCIAS ALCISTAS</span>
+        <span class="kpi-icon">↑</span>
+      </div>
+      <div class="kpi-value" id="upStocks">—</div>
+      <div class="kpi-description">Según el pronóstico central a 5 días</div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-label">COTIZACIONES EN VIVO</span>
+        <span class="kpi-icon">◉</span>
+      </div>
+      <div class="kpi-value" id="liveStocks">—</div>
+      <div class="kpi-description">Acciones con precio intradía disponible</div>
+    </div>
+
+  </section>
+
+  <!-- TABLA -->
+  <section class="card section">
+
+    <div class="section-header">
+      <div>
+        <h3 class="section-title">Mercado de acciones</h3>
+        <p class="section-subtitle">
+          Selecciona una acción para consultar su comportamiento.
+        </p>
+      </div>
+
+      <input
+        type="search"
+        id="search"
+        class="search"
+        placeholder="Buscar símbolo..."
+        aria-label="Buscar acciones"
+      >
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Acción</th>
+            <th>Último cierre</th>
+            <th class="num">Precio</th>
+            <th class="num">Variación</th>
+            <th class="num">Intradía</th>
+            <th class="num">Pronóstico día 5</th>
+            <th class="num">Rango p10–p90</th>
+            <th>Tendencia</th>
+            <th>Modelo</th>
+          </tr>
+        </thead>
+
+        <tbody id="tbody">
+          <tr><td colspan="9" class="empty">Cargando datos...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICO -->
+  <section class="card chart-section">
+
+    <div class="chart-heading">
+      <div>
+        <h3 id="chartTitle">Selecciona una acción</h3>
+        <p id="chartSubtitle">
+          Historial de precios y proyecciones del modelo
+        </p>
+      </div>
+
+      <div class="periods" id="periods">
+        <button data-period="1M">1M</button>
+        <button data-period="3M">3M</button>
+        <button data-period="6M">6M</button>
+        <button data-period="1A">1A</button>
+        <button data-period="ALL" class="active">Todo</button>
+      </div>
+    </div>
+
+    <div class="chart-container">
+      <canvas id="chart"></canvas>
+    </div>
+
+    <div class="chart-info">
+      <div class="info-item">
+        Instrumento: <strong id="selectedSymbol">—</strong>
+      </div>
+      <div class="info-item">
+        Modelo: <strong id="selectedModel">—</strong>
+      </div>
+      <div class="info-item">
+        Datos históricos: <strong id="historyCount">—</strong>
+      </div>
+      <div class="info-item">
+        Pronóstico: <strong>5 días hábiles</strong>
+      </div>
+    </div>
+
+  </section>
+
+  <p class="notice">
+    <strong>Nota:</strong> La tendencia se determina comparando
+    el pronóstico central (p50) del quinto día con el último cierre.
+    Los indicadores representan únicamente los datos recibidos de la API.
+    Los pronósticos son estimaciones estadísticas y no constituyen
+    recomendaciones de inversión.
+  </p>
+
+</main>
+
+<script>
+const API_URL =
+  "https://vrfusnes553attbm7dnbavqaea0sisbm.lambda-url.us-east-2.on.aws/";
+
+let data = [];
+let chart = null;
+let selectedIndex = 0;
+let selectedPeriod = "ALL";
+
+const $ = id => document.getElementById(id);
+
+const fmt = n =>
+  n == null || !Number.isFinite(Number(n))
+    ? "—"
+    : Number(n).toFixed(2);
+
+const money = n =>
+  n == null || !Number.isFinite(Number(n))
+    ? "—"
+    : "$" + Number(n).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+const lastOf = arr =>
+  Array.isArray(arr) && arr.length ? arr[arr.length - 1] : null;
+
+const validNumber = n =>
+  n != null && Number.isFinite(Number(n));
+
+function setStatus(status, message) {
+  $("statusDot").className = "dot " + status;
+  $("statusText").textContent = message;
+}
+
+function getHistory(stock) {
+  return Array.isArray(stock.history) ? stock.history : [];
+}
+
+function getPrediction(stock) {
+  return stock.prediction || {};
+}
+
+function getForecast(stock) {
+  const p = getPrediction(stock);
+  const dates = Array.isArray(p.forecast_dates)
+    ? p.forecast_dates : [];
+  const p50 = Array.isArray(p.p50) ? p.p50 : [];
+
+  if (!dates.length || !p50.length) return false;
+
+  return true;
+}
+
+function getTrend(stock) {
+  const history = getHistory(stock);
+  const p = getPrediction(stock);
+
+  const close = Number(lastOf(history)?.close);
+  const forecast = lastOf(p.p50);
+
+  if (!Number.isFinite(close) || !validNumber(forecast)) {
+    return p.trend || null;
+  }
+
+  return Number(forecast) > close ? "Sube" : "Baja";
+}
+
+function buildCell(value, className = "") {
+  const td = document.createElement("td");
+  td.textContent = value;
+  td.className = className;
+  return td;
+}
+
+function renderKPIs() {
+  const changes = data
+    .map(s => lastOf(getHistory(s))?.change_pct)
+    .filter(validNumber)
+    .map(Number);
+
+  const average = changes.length
+    ? changes.reduce((a, b) => a + b, 0) / changes.length
+    : null;
+
+  const bullish = data.filter(s => getTrend(s) === "Sube").length;
+
+  const live = data.filter(s =>
+    s.live && validNumber(s.live.price)
+  ).length;
+
+  $("totalStocks").textContent = data.length;
+
+  $("avgChange").textContent =
+    average == null ? "—" :
+    (average > 0 ? "+" : "") + fmt(average) + "%";
+
+  $("avgChange").className =
+    "kpi-value " +
+    (average == null ? "" : average >= 0 ? "green" : "red");
+
+  $("upStocks").textContent = bullish;
+
+  $("liveStocks").textContent = live;
+}
+
+function renderTable(filter = "") {
+  const tbody = $("tbody");
+  tbody.replaceChildren();
+
+  const filtered = data
+    .map((stock, index) => ({ stock, index }))
+    .filter(item =>
+      String(item.stock.symbol || "")
+        .toLowerCase()
+        .includes(filter.toLowerCase())
+    );
+
+  if (!filtered.length) {
+    const tr = document.createElement("tr");
+    const td = buildCell("No se encontraron acciones.", "empty");
+    td.colSpan = 9;
+    tr.append(td);
+    tbody.append(tr);
+    return;
+  }
+
+  filtered.forEach(({ stock: s, index: i }) => {
+    const history = getHistory(s);
+    const last = lastOf(history) || {};
+    const p = getPrediction(s);
+    const live = s.live || null;
+
+    const p50 = lastOf(p.p50);
+    const p10 = lastOf(p.p10);
+    const p90 = lastOf(p.p90);
+
+    const change = last.change_pct;
+    const trend = getTrend(s);
+
+    const tr = document.createElement("tr");
+    tr.className = "row" + (i === selectedIndex ? " sel" : "");
+    tr.addEventListener("click", () => selectStock(i));
+
+    const symbol = buildCell(s.symbol || "—", "symbol");
+    tr.append(symbol);
+
+    tr.append(
+      buildCell(last.date || "—", "muted"),
+      buildCell(money(last.close), "num"),
+      buildCell(
+        validNumber(change)
+          ? (Number(change) > 0 ? "+" : "") + fmt(change) + "%"
+          : "—",
+        "num " + (
+          validNumber(change)
+            ? Number(change) >= 0 ? "green" : "red"
+            : "muted"
+        )
+      ),
+      buildCell(
+        live && validNumber(live.price)
+          ? money(live.price)
+          : "—",
+        "num"
+      ),
+      buildCell(money(p50), "num"),
+      buildCell(
+        validNumber(p10) && validNumber(p90)
+          ? money(p10) + " – " + money(p90)
+          : "—",
+        "num"
+      )
+    );
+
+    const trendCell = document.createElement("td");
+    const tag = document.createElement("span");
+
+    tag.className =
+      "tag " +
+      (trend === "Sube" ? "up" :
+       trend === "Baja" ? "down" : "neutral");
+
+    tag.textContent =
+      trend === "Sube" ? "▲ Sube" :
+      trend === "Baja" ? "▼ Baja" : "Sin datos";
+
+    trendCell.append(tag);
+    tr.append(trendCell);
+
+    tr.append(
+      buildCell(p.model || "—", "model")
+    );
+
+    tbody.append(tr);
+  });
+}
+
+function movingAverage(values, period) {
+  return values.map((_, index) => {
+    if (index + 1 < period) return null;
+
+    const slice = values.slice(index + 1 - period, index + 1);
+
+    if (slice.some(v => !validNumber(v))) return null;
+
+    return slice.reduce((a, b) => a + Number(b), 0) / period;
+  });
+}
+
+function getPeriodStart(length) {
+  const periods = {
+    "1M": 21,
+    "3M": 63,
+    "6M": 126,
+    "1A": 252,
+    "ALL": length
+  };
+
+  return Math.max(0, length - periods[selectedPeriod]);
+}
+
+function selectStock(index) {
+  selectedIndex = index;
+
+  const s = data[index];
+  if (!s) return;
+
+  renderTable($("search").value.trim());
+
+  const history = getHistory(s);
+  const p = getPrediction(s);
+
+  if (!history.length) {
+    $("chartTitle").textContent = "Sin historial disponible";
+    return;
+  }
+
+  const allDates = history.map(h => h.date);
+  const allCloses = history.map(h =>
+    validNumber(h.close) ? Number(h.close) : null
+  );
+
+  const ma5 = movingAverage(allCloses, 5);
+  const ma20 = movingAverage(allCloses, 20);
+
+  const start = getPeriodStart(history.length);
+
+  const dates = allDates.slice(start);
+  const closes = allCloses.slice(start);
+  const avg5 = ma5.slice(start);
+  const avg20 = ma20.slice(start);
+
+  const hasForecast = getForecast(s);
+  const forecastDates = hasForecast ? p.forecast_dates : [];
+
+  const labels = dates.concat(forecastDates);
+
+  const datasets = [
+    {
+      label: "Precio de cierre",
+      data: closes.concat(
+        new Array(forecastDates.length).fill(null)
+      ),
+      borderColor: "#4568e8",
+      backgroundColor: "rgba(69,104,232,.08)",
+      borderWidth: 2.5,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      tension: .25
+    },
+    {
+      label: "Media móvil 5 días",
+      data: avg5.concat(
+        new Array(forecastDates.length).fill(null)
+      ),
+      borderColor: "#159b72",
+      borderWidth: 1.7,
+      pointRadius: 0,
+      tension: .2
+    },
+    {
+      label: "Media móvil 20 días",
+      data: avg20.concat(
+        new Array(forecastDates.length).fill(null)
+      ),
+      borderColor: "#d99335",
+      borderWidth: 1.7,
+      borderDash: [5, 4],
+      pointRadius: 0,
+      tension: .2
+    }
+  ];
+
+  if (hasForecast) {
+    const lastClose = allCloses[allCloses.length - 1];
+    const forecastLength = forecastDates.length;
+    const historyLength = dates.length;
+
+    const makeForecast = arr => {
+      const values = Array.isArray(arr) ? arr : [];
+
+      return new Array(Math.max(historyLength - 1, 0))
+        .fill(null)
+        .concat([lastClose])
+        .concat(
+          values.slice(0, forecastLength).map(v =>
+            validNumber(v) ? Number(v) : null
+          )
+        )
+        .concat(
+          new Array(Math.max(0, forecastLength - values.length)).fill(null)
+        );
+    };
+
+    datasets.push({
+      label: "Pronóstico p10",
+      data: makeForecast(p.p10),
+      borderColor: "rgba(220,91,101,.65)",
+      borderWidth: 1.5,
+      borderDash: [4, 4],
+      pointRadius: 0
+    });
+
+    datasets.push({
+      label: "Pronóstico p90",
+      data: makeForecast(p.p90),
+      borderColor: "rgba(220,91,101,.65)",
+      borderWidth: 1.5,
+      borderDash: [4, 4],
+      pointRadius: 0,
+      fill: "-1",
+      backgroundColor: "rgba(220,91,101,.10)"
+    });
+
+    datasets.push({
+      label: "Pronóstico p50",
+      data: makeForecast(p.p50),
+      borderColor: "#dc5b65",
+      borderWidth: 2.5,
+      pointRadius: 3,
+      pointHoverRadius: 6,
+      tension: .2
+    });
+  }
+
+  const trend = getTrend(s);
+
+  $("chartTitle").textContent =
+    (s.symbol || "Acción") +
+    " · " +
+    (trend || "Sin tendencia definida");
+
+  $("chartSubtitle").textContent =
+    "Historial de precios, medias móviles y proyección estadística";
+
+  $("selectedSymbol").textContent = s.symbol || "—";
+  $("selectedModel").textContent = p.model || "—";
+  $("historyCount").textContent = history.length;
+
+  if (chart) chart.destroy();
+
+  chart = new Chart($("chart"), {
+    type: "line",
+    data: { labels, datasets },
+
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+
+      interaction: {
+        mode: "index",
+        intersect: false
+      },
+
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: {
+            usePointStyle: true,
+            pointStyle: "circle",
+            padding: 18,
+            boxWidth: 7,
+            font: { size: 10 }
+          }
+        },
+
+        tooltip: {
+          backgroundColor: "#172033",
+          padding: 12,
+          titleFont: { size: 11 },
+          bodyFont: { size: 11 },
+          callbacks: {
+            label: context =>
+              context.dataset.label + ": " +
+              money(context.parsed.y)
+          }
+        }
+      },
+
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: {
+            color: "#778196",
+            maxTicksLimit: 9,
+            font: { size: 10 }
+          }
+        },
+
+        y: {
+          position: "right",
+          grid: { color: "#edf0f5" },
+          ticks: {
+            color: "#778196",
+            font: { size: 10 },
+            callback: value => "$" + value
+          }
+        }
+      }
+    }
+  });
+}
+
+async function loadData() {
+  setStatus("", "Conectando con AWS...");
+
+  try {
+    const response = await fetch(API_URL);
+
+    if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
+
+    const result = await response.json();
+
+    if (!Array.isArray(result)) {
+      throw new Error("La API no devolvió una lista de acciones.");
+    }
+
+    data = result.filter(s => s && s.symbol);
+
+    if (!data.some(s => getHistory(s).length)) {
+      throw new Error(
+        "No hay datos históricos. Comprueba la ingesta de la Lambda."
+      );
+    }
+
+    selectedIndex = 0;
+
+    renderKPIs();
+    renderTable();
+    selectStock(0);
+
+    setStatus("online", "Conectado con AWS");
+
+  } catch (error) {
+    console.error("Error cargando datos:", error);
+
+    setStatus("error", "Error de conexión");
+
+    $("tbody").innerHTML = "";
+
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+
+    td.colSpan = 9;
+    td.className = "empty";
+    td.textContent = "No se pudieron cargar los datos: " + error.message;
+
+    tr.append(td);
+    $("tbody").append(tr);
+  }
+}
+
+// Búsqueda
+$("search").addEventListener("input", event => {
+  renderTable(event.target.value.trim());
+});
+
+// Selector de períodos
+$("periods").addEventListener("click", event => {
+  const button = event.target.closest("button[data-period]");
+  if (!button) return;
+
+  selectedPeriod = button.dataset.period;
+
+  document.querySelectorAll("#periods button").forEach(b => {
+    b.classList.toggle("active", b === button);
+  });
+
+  if (data[selectedIndex]) selectStock(selectedIndex);
+});
+
+// Inicialización
+loadData();
+</script>
+</body>
+</html>

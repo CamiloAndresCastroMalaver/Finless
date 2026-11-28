@@ -1,0 +1,298 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Plataforma serverless para analisis de acciones (MVP). Ingesta diaria desde
+  Alpha Vantage, tendencia con promedio movil 5/20 (plan B), API con Lambda
+  Function URL + CORS y pagina web estatica en S3.
+
+Parameters:
+  AlphaVantageKey:
+    Type: String
+    NoEcho: true
+    Description: Clave gratuita de Alpha Vantage (alphavantage.co/support/#api-key)
+  Symbols:
+    Type: String
+    Default: AAPL,MSFT,NVDA,JPM,KO
+    Description: Acciones separadas por coma (maximo 5 por el limite gratuito)
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    Description: >
+      Concurrencia reservada de la Lambda API. Dejalo en 0 si la cuenta es nueva
+      (AWS puede rechazarla con limites bajos). Pon 2 si tu cuenta lo permite.
+
+Conditions:
+  UseReserved: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+
+Resources:
+  # ---------- Base de datos ----------
+  AccionesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: symbol
+          AttributeType: S
+        - AttributeName: date
+          AttributeType: S
+      KeySchema:
+        - AttributeName: symbol
+          KeyType: HASH
+        - AttributeName: date
+          KeyType: RANGE
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 10
+        WriteCapacityUnits: 10
+
+  # ---------- Lambda de ingesta + prediccion ----------
+  IngestRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: dynamo-write
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:BatchWriteItem]
+                Resource: !GetAtt AccionesTable.Arn
+
+  IngestFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt IngestRole.Arn
+      Timeout: 600
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref AccionesTable
+          AV_KEY: !Ref AlphaVantageKey
+          SYMBOLS: !Ref Symbols
+      Code:
+        ZipFile: |
+          import json, os, time, urllib.request
+          from decimal import Decimal
+          import boto3
+
+          T = boto3.resource('dynamodb').Table(os.environ['TABLE'])
+          KEY = os.environ['AV_KEY']
+          SYMS = [s.strip().upper() for s in os.environ['SYMBOLS'].split(',') if s.strip()]
+
+          def D(x):
+              return Decimal(str(round(x, 4)))
+
+          def fetch(sym):
+              url = ('https://www.alphavantage.co/query?function=TIME_SERIES_DAILY'
+                     f'&symbol={sym}&outputsize=compact&apikey={KEY}')
+              with urllib.request.urlopen(url, timeout=30) as r:
+                  data = json.load(r)
+              ts = data.get('Time Series (Daily)')
+              if not ts:
+                  raise RuntimeError(f'{sym}: {data}')
+              return sorted(ts.items())
+
+          def handler(event, context):
+              out = {}
+              for i, sym in enumerate(SYMS):
+                  if i:
+                      time.sleep(13)  # limite gratis: 5 consultas por minuto
+                  try:
+                      rows = fetch(sym)
+                  except Exception as e:
+                      print('ERROR', e)
+                      out[sym] = 'error'
+                      continue
+                  closes = []
+                  with T.batch_writer() as b:
+                      prev = None
+                      for d, v in rows:
+                          c = float(v['4. close'])
+                          item = {'symbol': sym, 'date': d, 'close': D(c),
+                                  'volume': int(v['5. volume'])}
+                          if prev:
+                              item['change_pct'] = D((c - prev) / prev * 100)
+                          b.put_item(Item=item)
+                          closes.append(c)
+                          prev = c
+                  ma5 = sum(closes[-5:]) / len(closes[-5:])
+                  ma20 = sum(closes[-20:]) / len(closes[-20:])
+                  trend = 'Sube' if ma5 > ma20 else 'Baja'
+                  T.put_item(Item={'symbol': sym, 'date': 'PRED', 'trend': trend,
+                                   'ma5': D(ma5), 'ma20': D(ma20),
+                                   'last_close': D(closes[-1]), 'last_date': rows[-1][0],
+                                   'model': 'promedio movil 5/20'})
+                  out[sym] = trend
+              print(out)
+              return out
+
+  # ---------- Disparador diario ----------
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: invoke-ingest
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt IngestFunction.Arn
+
+  DailySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Lunes a viernes 6:30 p. m. hora de Nueva York, despues del cierre
+      ScheduleExpression: cron(30 18 ? * MON-FRI *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Target:
+        Arn: !GetAtt IngestFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+
+  # ---------- Lambda API + Function URL ----------
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: dynamo-read
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:Query, dynamodb:GetItem]
+                Resource: !GetAtt AccionesTable.Arn
+
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt ApiRole.Arn
+      Timeout: 10
+      MemorySize: 128
+      ReservedConcurrentExecutions: !If [UseReserved, !Ref ReservedConcurrency, !Ref "AWS::NoValue"]
+      Environment:
+        Variables:
+          TABLE: !Ref AccionesTable
+          SYMBOLS: !Ref Symbols
+      Code:
+        ZipFile: |
+          import json, os
+          from decimal import Decimal
+          import boto3
+          from boto3.dynamodb.conditions import Key
+
+          T = boto3.resource('dynamodb').Table(os.environ['TABLE'])
+          SYMS = [s.strip().upper() for s in os.environ['SYMBOLS'].split(',') if s.strip()]
+
+          def num(o):
+              if isinstance(o, Decimal):
+                  return float(o)
+              raise TypeError
+
+          def one(sym):
+              hist = T.query(KeyConditionExpression=Key('symbol').eq(sym) & Key('date').lt('A'),
+                   ScanIndexForward=False, Limit=100)['Items']
+              pred = T.get_item(Key={'symbol': sym, 'date': 'PRED'}).get('Item')
+              live = T.get_item(Key={'symbol': sym, 'date': 'LIVE'}).get('Item')
+              return {'symbol': sym, 'history': list(reversed(hist)), 'prediction': pred, 'live': live}
+
+          def handler(event, context):
+              q = event.get('queryStringParameters') or {}
+              want = (q.get('symbol') or '').upper()
+              syms = [want] if want in SYMS else SYMS
+              return {'statusCode': 200,
+                      'headers': {'Content-Type': 'application/json'},
+                      'body': json.dumps([one(s) for s in syms], default=num)}
+
+  ApiUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt ApiFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET]
+
+  ApiUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  # AWS ahora pide tambien este permiso para que una Function URL publica responda
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+
+  # ---------- Pagina web en S3 ----------
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration:
+        IndexDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: false
+        RestrictPublicBuckets: false
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${WebBucket.Arn}/*"
+
+Outputs:
+  ApiEndpoint:
+    Description: URL de la API (pegala en index.html)
+    Value: !GetAtt ApiUrl.FunctionUrl
+  WebsiteURL:
+    Description: Direccion de la pagina web
+    Value: !GetAtt WebBucket.WebsiteURL
+  BucketName:
+    Description: Bucket donde subir index.html
+    Value: !Ref WebBucket
+  IngestFunctionName:
+    Description: Lambda de ingesta (ejecutala una vez a mano para cargar datos)
+    Value: !Ref IngestFunction
+  TableName:
+    Value: !Ref AccionesTable
