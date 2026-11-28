@@ -1,0 +1,18 @@
+terraform.tfvars
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform/build/
+salida.json
+
+# secretos y estado de Terraform
+*.tfvars
+!*.tfvars.example
+*.tfstate
+*.tfstate.*
+.terraform/
+terraform/build/
+
+# salidas locales
+salida.json
+.aws/
